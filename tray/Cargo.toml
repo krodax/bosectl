@@ -1,0 +1,19 @@
+[package]
+name = "bose-tray"
+version = "0.1.0"
+edition = "2021"
+description = "Linux tray icon and command line for a Bose headset: hosts, mode, sidetone, multipoint"
+license = "MIT"
+
+[dependencies]
+bose-bmap = { path = "../rust" }
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+
+[[bin]]
+name = "bose"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
