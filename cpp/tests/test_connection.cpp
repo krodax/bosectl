@@ -76,6 +76,36 @@ TEST(qc_ultra_refuses_prompt_write_before_sending) {
     ASSERT_TRUE(raw->sent.empty());
 }
 
+TEST(qc_ultra_writes_checked_settings) {
+    std::vector<std::pair<std::function<void(BmapConnection&)>, std::vector<uint8_t>>> writes = {
+        {[](BmapConnection& d) { d.set_sidetone("off"); },    {1, 11, 2, 2, 1, 0}},
+        {[](BmapConnection& d) { d.set_sidetone("low"); },    {1, 11, 2, 2, 1, 3}},
+        {[](BmapConnection& d) { d.set_sidetone("medium"); }, {1, 11, 2, 2, 1, 2}},
+        {[](BmapConnection& d) { d.set_multipoint(false); },  {1, 10, 2, 1, 0}},
+        {[](BmapConnection& d) { d.set_multipoint(true); },   {1, 10, 2, 1, 1}},
+        {[](BmapConnection& d) { d.set_mode("quiet"); },      {31, 3, 5, 2, 0, 0}},
+        {[](BmapConnection& d) { d.set_mode("aware"); },      {31, 3, 5, 2, 1, 0}},
+        {[](BmapConnection& d) { d.set_mode("immersion"); },  {31, 3, 5, 2, 2, 0}},
+    };
+    for (auto& [write, packet] : writes) {
+        auto raw = new MockTransport();
+        raw->add(1, 10, 0x03, {0x07});
+        raw->add(1, 11, 0x03, {0x01, 0x02, 0x0f});
+        raw->add(31, 3, 0x06, {});
+        BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
+        write(dev);
+        ASSERT_EQ(raw->sent.size(), 1u);
+        ASSERT_TRUE(raw->sent[0] == packet);
+    }
+}
+
+TEST(qc_ultra_names_the_preset_modes) {
+    auto raw = new MockTransport();
+    raw->add(31, 3, 0x03, {2});
+    BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
+    ASSERT_EQ(dev.mode(), std::string("immersion"));
+}
+
 TEST(nc700_refuses_unchecked_writes_before_sending) {
     auto raw = new MockTransport();
     BmapConnection dev(std::unique_ptr<Transport>(raw), nc700());

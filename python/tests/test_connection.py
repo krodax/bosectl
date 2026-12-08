@@ -55,6 +55,31 @@ def test_qc_ultra_refuses_prompt_write_before_sending():
     assert transport.sent == []
 
 
+@pytest.mark.parametrize("call, packet", [
+    (lambda d: d.set_sidetone("off"), "010b02020100"),
+    (lambda d: d.set_sidetone("low"), "010b02020103"),
+    (lambda d: d.set_sidetone("medium"), "010b02020102"),
+    (lambda d: d.set_multipoint(False), "010a020100"),
+    (lambda d: d.set_multipoint(True), "010a020101"),
+    (lambda d: d.set_mode("quiet"), "1f0305020000"),
+    (lambda d: d.set_mode("aware"), "1f0305020100"),
+    (lambda d: d.set_mode("immersion"), "1f0305020200"),
+])
+def test_qc_ultra_writes_checked_settings(call, packet):
+    transport = MockTransport()
+    transport.add_response(1, 10, OP_STATUS, b"\x07")
+    transport.add_response(1, 11, OP_STATUS, bytes([0x01, 0x02, 0x0f]))
+    transport.add_response(31, 3, OP_RESULT, b"")
+    call(BmapConnection(transport, qc_ultra))
+    assert [p.hex() for p in transport.sent] == [packet]
+
+
+def test_qc_ultra_names_the_preset_modes():
+    transport = MockTransport()
+    transport.add_response(31, 3, OP_STATUS, b"\x02")
+    assert BmapConnection(transport, qc_ultra).mode() == "immersion"
+
+
 @pytest.fixture
 def mock_dev():
     """Create a BmapConnection with a mock transport and QC Ultra 2 config."""
