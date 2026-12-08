@@ -52,7 +52,7 @@ pub fn qc_ultra() -> DeviceConfig {
         build_mode_config: None,
         supports_anc_toggle: false,
         cnc_direct_setget: false,
-        read_only: &[Addr(1, 2), Addr(1, 3), Addr(1, 7)],
+        read_only: &[Addr(1, 2)],
     }
 }
 

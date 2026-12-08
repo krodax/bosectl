@@ -800,10 +800,11 @@ mod tests {
     }
 
     #[test]
-    fn test_qc_ultra_refuses_prompt_write_before_sending() {
-        let dev = BmapConnection::new(MockTransport::new(), devices::qc_ultra());
-        assert!(matches!(dev.set_prompts(false), Err(BmapError::Unsupported(_))));
-        assert!(dev.transport.sent.borrow().is_empty());
+    fn test_qc_ultra_writes_eq_and_prompts() {
+        // QuietComfort Ultra Headphones (0x4066), firmware 1.6.7: both writes read back
+        let dev = devices::qc_ultra();
+        assert!(!dev.read_only.contains(&Addr(1, 3)));
+        assert!(!dev.read_only.contains(&Addr(1, 7)));
     }
 
     #[test]
