@@ -1,6 +1,7 @@
-import { Button, CheckBox, ComboBox, GroupBox, GridBox, VerticalBox } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, GroupBox, GridBox, Slider, VerticalBox } from "std-widgets.slint";
 
 export struct Host { name: string, connected: bool, this-host: bool }
+export struct Band { name: string, value: int, min: int, max: int }
 
 export component Settings inherits Window {
     title: "Bose headset";
@@ -17,8 +18,9 @@ export component Settings inherits Window {
     in property <[string]> sidetones;
     in property <int> sidetone: -1;
     in property <bool> multipoint;
-    in property <string> equalizer;
-    in property <string> prompts;
+    in property <[Band]> bands;
+    in property <bool> prompts;
+    in property <string> language;
     in property <string> firmware;
 
     callback toggle-host(int);
@@ -26,6 +28,8 @@ export component Settings inherits Window {
     callback set-mode(string);
     callback set-sidetone(string);
     callback set-multipoint(bool);
+    callback set-band(int, int);
+    callback set-prompts(bool);
     callback refresh();
 
     VerticalBox {
@@ -64,13 +68,31 @@ export component Settings inherits Window {
         }
 
         GroupBox {
-            title: "Information (read only)";
-            GridBox {
-                Row { Text { text: "Equalizer"; } Text { text: equalizer; } }
-                Row { Text { text: "Voice prompts"; } Text { text: prompts; } }
-                Row { Text { text: "Firmware"; } Text { text: firmware; } }
+            title: "Equalizer";
+            VerticalLayout {
+                for band[i] in bands: HorizontalLayout {
+                    spacing: 8px;
+                    Text { text: band.name; width: 60px; vertical-alignment: center; }
+                    slider := Slider {
+                        minimum: band.min;
+                        maximum: band.max;
+                        value: band.value;
+                        step: 1;
+                        enabled: ready && !busy;
+                        // written once, when the handle is let go
+                        released(v) => { set-band(i, round(v)); }
+                    }
+                    Text { text: round(slider.value); width: 28px; vertical-alignment: center; horizontal-alignment: right; }
+                }
             }
         }
+
+        GroupBox {
+            title: "Voice prompts";
+            CheckBox { text: "spoken announcements (" + language + ")"; checked: prompts; enabled: ready && !busy; toggled => { set-prompts(self.checked); } }
+        }
+
+        Text { text: "Firmware " + firmware; }
 
         Text { text: busy ? "Talking to the headset…" : message; wrap: word-wrap; }
         Button { text: "Refresh"; enabled: !busy; clicked => { refresh(); } }

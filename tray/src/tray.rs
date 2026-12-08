@@ -23,6 +23,9 @@ pub(crate) enum Action {
     Mode(&'static str),
     Sidetone(&'static str),
     Multipoint(bool),
+    /// Equalizer band (0 bass, 1 mid, 2 treble) and its new value.
+    Band(usize, i8),
+    Prompts(bool),
 }
 
 struct BoseTray {
@@ -173,6 +176,16 @@ pub(crate) fn perform(dev: &Dev, action: &Action) -> BmapResult<Option<String>> 
         Action::Mode(m) => dev.set_mode(m, false).map(|_| None)?,
         Action::Sidetone(l) => dev.set_sidetone(l).map(|_| None)?,
         Action::Multipoint(on) => dev.set_multipoint(*on).map(|_| None)?,
+        Action::Band(band, value) => {
+            // the library writes all three bands, so keep the other two
+            let mut v: Vec<i8> = dev.eq()?.iter().map(|b| b.current).collect();
+            if v.len() != 3 || *band >= 3 {
+                return Ok(Some("unexpected equalizer reply".into()));
+            }
+            v[*band] = *value;
+            dev.set_eq(v[0], v[1], v[2]).map(|_| None)?
+        }
+        Action::Prompts(on) => dev.set_prompts(*on).map(|_| None)?,
     };
     Ok(message)
 }

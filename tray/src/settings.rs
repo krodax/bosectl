@@ -4,6 +4,7 @@
 use std::fs::File;
 use std::sync::mpsc;
 
+use bmap::device::EqBand;
 use bmap::{BmapError, BmapResult};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
 
@@ -12,24 +13,18 @@ use crate::tray::{perform, Action};
 
 slint::include_modules!();
 
-/// Values the window shows but the headset does not let us change.
+/// Values only the window needs; the tray does not read them.
 struct Info {
-    equalizer: String,
-    prompts: String,
+    bands: Vec<EqBand>,
+    prompts: Option<(bool, &'static str)>,
     firmware: String,
 }
 
 fn info(dev: &Dev) -> Info {
-    let unknown = || "?".to_string();
     Info {
-        equalizer: dev.eq().map_or_else(
-            |_| unknown(),
-            |bands| bands.iter().map(|b| format!("{} {:+}", b.name, b.current)).collect::<Vec<_>>().join(", "),
-        ),
-        prompts: dev
-            .prompts()
-            .map_or_else(|_| unknown(), |(on, language)| format!("{} ({language})", if on { "on" } else { "off" })),
-        firmware: dev.firmware().unwrap_or_else(|_| unknown()),
+        bands: dev.eq().unwrap_or_default(),
+        prompts: dev.prompts().ok(),
+        firmware: dev.firmware().unwrap_or_else(|_| "?".into()),
     }
 }
 
@@ -54,8 +49,15 @@ fn show(ui: &Settings, state: &State, info: Info) {
     ui.set_mode(index(&MODES, state.mode.as_deref()));
     ui.set_sidetone(index(&SIDETONE, state.sidetone.as_deref()));
     ui.set_multipoint(state.multipoint.unwrap_or(false));
-    ui.set_equalizer(info.equalizer.into());
-    ui.set_prompts(info.prompts.into());
+    let bands: Vec<Band> = info
+        .bands
+        .iter()
+        .map(|b| Band { name: b.name.into(), value: b.current.into(), min: b.min_val.into(), max: b.max_val.into() })
+        .collect();
+    ui.set_bands(ModelRc::new(VecModel::from(bands)));
+    let (prompts, language) = info.prompts.unwrap_or((false, "?"));
+    ui.set_prompts(prompts);
+    ui.set_language(language.into());
     ui.set_firmware(info.firmware.into());
     ui.set_ready(true);
 }
@@ -143,6 +145,10 @@ pub fn run() -> BmapResult<()> {
     });
     let s = send.clone();
     ui.on_set_multipoint(move |on| s(Request::Do(Action::Multipoint(on))));
+    let s = send.clone();
+    ui.on_set_band(move |band, value| s(Request::Do(Action::Band(band as usize, value as i8))));
+    let s = send.clone();
+    ui.on_set_prompts(move |on| s(Request::Do(Action::Prompts(on))));
     let s = send.clone();
     ui.on_refresh(move || s(Request::Do(Action::Refresh)));
 
