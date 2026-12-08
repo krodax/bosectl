@@ -808,6 +808,38 @@ mod tests {
     }
 
     #[test]
+    fn test_qc_ultra_writes_checked_settings() {
+        type Write = fn(&BmapConnection<MockTransport>) -> BmapResult<()>;
+        let writes: [(Write, &[u8]); 8] = [
+            (|d| d.set_sidetone("off"), &[1, 11, 2, 2, 1, 0]),
+            (|d| d.set_sidetone("low"), &[1, 11, 2, 2, 1, 3]),
+            (|d| d.set_sidetone("medium"), &[1, 11, 2, 2, 1, 2]),
+            (|d| d.set_multipoint(false), &[1, 10, 2, 1, 0]),
+            (|d| d.set_multipoint(true), &[1, 10, 2, 1, 1]),
+            (|d| d.set_mode("quiet", false), &[31, 3, 5, 2, 0, 0]),
+            (|d| d.set_mode("aware", false), &[31, 3, 5, 2, 1, 0]),
+            (|d| d.set_mode("immersion", false), &[31, 3, 5, 2, 2, 0]),
+        ];
+        for (write, packet) in writes {
+            let mut t = MockTransport::new();
+            t.add(1, 10, 0x03, &[0x07]);
+            t.add(1, 11, 0x03, &[0x01, 0x02, 0x0f]);
+            t.add(31, 3, 0x06, &[]);
+            let dev = BmapConnection::new(t, devices::qc_ultra());
+            write(&dev).unwrap();
+            assert_eq!(*dev.transport.sent.borrow(), vec![packet.to_vec()]);
+        }
+    }
+
+    #[test]
+    fn test_qc_ultra_names_the_preset_modes() {
+        let mut t = MockTransport::new();
+        t.add(31, 3, 0x03, &[2]);
+        let dev = BmapConnection::new(t, devices::qc_ultra());
+        assert_eq!(dev.mode().unwrap(), "immersion");
+    }
+
+    #[test]
     fn test_nc700_refuses_unchecked_writes_before_sending() {
         let dev = BmapConnection::new(MockTransport::new(), devices::nc700());
         let results = [

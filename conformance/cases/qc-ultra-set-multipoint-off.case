@@ -1,0 +1,7 @@
+# spec: QC Ultra first generation writes multipoint: SETGET [1.10] 00 turns it off.
+# source: hardware report: written and read back on QuietComfort Ultra Headphones (0x4066), firmware 1.6.7, Linux; packet layout from NOTES.md, the reply bytes are synthetic
+device qc_ultra
+call set_multipoint off
+send 01 0a 02 01 00
+recv 01 0a 03 01 06
+result ok
