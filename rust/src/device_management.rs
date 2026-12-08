@@ -1,6 +1,6 @@
 //! DeviceManagement (block 4): list, connect and disconnect the headset's paired hosts.
 //!
-//! Verified on QuietComfort Ultra Headphones (0x4066, firmware 1.6.7).
+//! NOTES.md records the packet layouts and the device they were checked on.
 //! Removing a pairing ([4.3]) is deliberately not implemented.
 
 use std::time::Duration;
@@ -25,6 +25,24 @@ pub struct PairedHost {
     pub name: String,
     pub connected: bool,
     pub this_host: bool,
+}
+
+/// Twelve hex digits, with or without colons.
+pub fn parse_mac(text: &str) -> BmapResult<[u8; 6]> {
+    let hex = text.replace(':', "");
+    let bad = || BmapError::InvalidArg(format!("not a Bluetooth address: {}", text));
+    if hex.len() != 12 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(bad());
+    }
+    let mut mac = [0u8; 6];
+    for (i, byte) in mac.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).map_err(|_| bad())?;
+    }
+    Ok(mac)
+}
+
+pub fn format_mac(mac: &[u8; 6]) -> String {
+    mac.map(|b| format!("{:02X}", b)).join(":")
 }
 
 /// [4.4] STATUS: one leading byte, then one 6-byte address per paired host.
@@ -142,17 +160,23 @@ mod tests {
     struct FakeHeadset {
         flags: RefCell<[([u8; 6], u8); 2]>,
         sent: RefCell<Vec<Vec<u8>>>,
+        timeouts: std::cell::Cell<u32>,
+        obeys: bool,
     }
 
     impl FakeHeadset {
         fn new() -> Self {
-            Self { flags: RefCell::new([(ME, 0x03), (PHONE, 0x01)]), sent: RefCell::new(Vec::new()) }
+            Self { flags: RefCell::new([(ME, 0x03), (PHONE, 0x01)]), sent: RefCell::new(Vec::new()), timeouts: Default::default(), obeys: true }
         }
     }
 
     impl Transport for FakeHeadset {
         fn send_recv(&self, p: &[u8]) -> BmapResult<Vec<u8>> {
             self.sent.borrow_mut().push(p.to_vec());
+            if self.timeouts.get() > 0 {
+                self.timeouts.set(self.timeouts.get() - 1);
+                return Err(BmapError::Timeout("fake".into()));
+            }
             let (func, op, body) = (p[1], p[2], &p[4..]);
             let mut reply = Vec::new();
             if op == 1 && func == LIST {
@@ -166,7 +190,7 @@ mod tests {
             } else {
                 let mac = &body[body.len() - 6..];
                 for (m, f) in self.flags.borrow_mut().iter_mut() {
-                    if m == mac {
+                    if m == mac && self.obeys {
                         *f = if func == CONNECT { 1 } else { 0 };
                     }
                 }
@@ -217,5 +241,38 @@ mod tests {
         assert!(m.disconnect(ME).is_err());
         m.solo().unwrap();
         assert!(!t.sent.borrow().iter().any(|p| p[1] == 3));
+    }
+
+    #[test]
+    fn mac_text() {
+        assert_eq!(parse_mac("02:00:00:00:00:02").unwrap(), PHONE);
+        assert_eq!(parse_mac("020000000002").unwrap(), PHONE);
+        assert_eq!(format_mac(&[2, 0xab, 0, 0, 0, 0x0c]), "02:AB:00:00:00:0C");
+        for bad in ["02:00:00:00:00", "02:00:00:00:00:02:03", "02:00:00:00:00:0g", "02 00 00 00 00 02", ""] {
+            assert!(matches!(parse_mac(bad), Err(BmapError::InvalidArg(_))), "{}", bad);
+        }
+    }
+
+    #[test]
+    fn reports_a_host_that_does_not_change() {
+        let mut t = FakeHeadset::new();
+        t.obeys = false;
+        let mut m = DeviceManager::new(&t);
+        m.pause = Duration::ZERO;
+        assert!(!m.disconnect(PHONE).unwrap());
+        let (done, failed) = m.solo().unwrap();
+        assert!(done.is_empty());
+        assert_eq!(failed.len(), 1);
+    }
+
+    #[test]
+    fn retries_a_get_three_times() {
+        let t = FakeHeadset::new();
+        t.timeouts.set(2);
+        assert_eq!(DeviceManager::new(&t).hosts().unwrap().len(), 2);
+        let silent = FakeHeadset::new();
+        silent.timeouts.set(3);
+        assert!(matches!(DeviceManager::new(&silent).hosts(), Err(BmapError::Timeout(_))));
+        assert_eq!(silent.sent.borrow().len(), 3);
     }
 }

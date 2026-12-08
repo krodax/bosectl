@@ -46,6 +46,11 @@ class BmapConnection:
         self._transport = transport
         self._device = device
 
+    @property
+    def transport(self):
+        """The open transport, for protocol blocks outside this class (device management)."""
+        return self._transport
+
     def _feature(self, name):
         """Look up a feature config entry. Raises BmapError if unsupported."""
         features = self._device.FEATURES

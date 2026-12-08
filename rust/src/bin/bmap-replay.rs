@@ -10,6 +10,7 @@
 use std::io::{self, Write};
 
 use bmap::device::Addr;
+use bmap::device_management::{format_mac, parse_mac, DeviceManager, PairedHost};
 use bmap::{devices, BmapConnection, BmapError, BmapResult, DeviceConfig, Transport};
 
 /// A transport whose far end is the conformance runner.
@@ -78,9 +79,9 @@ fn on_off(value: bool) -> String {
 fn arity(method: &str) -> Option<usize> {
     match method {
         "battery" | "firmware" | "name" | "cnc" | "eq" | "multipoint" | "sidetone"
-        | "auto_pause" | "auto_answer" => Some(0),
+        | "auto_pause" | "auto_answer" | "hosts" | "solo" => Some(0),
         "set_cnc" | "set_multipoint" | "set_sidetone" | "set_auto_pause"
-        | "set_auto_answer" | "set_anc" => Some(1),
+        | "set_auto_answer" | "set_anc" | "set_prompts" | "connect_host" | "disconnect_host" => Some(1),
         "set_eq" => Some(3),
         _ => None,
     }
@@ -115,6 +116,24 @@ fn error_line(error: &BmapError) -> String {
     }
 }
 
+fn host_text(h: &PairedHost) -> String {
+    format!(
+        "{} {} {} {}",
+        format_mac(&h.mac),
+        if h.connected { "connected" } else { "disconnected" },
+        if h.this_host { "this" } else { "other" },
+        h.name
+    )
+}
+
+fn mac_list(hosts: &[PairedHost]) -> String {
+    hosts.iter().map(|h| format!(" {}", format_mac(&h.mac))).collect()
+}
+
+fn done_failed(done: bool) -> String {
+    (if done { "done" } else { "failed" }).to_string()
+}
+
 /// Run one call. `Ok(None)` means the method is not one INTERFACE.md lists.
 fn call(dev: &BmapConnection<StdioTransport>, method: &str, args: &[&str]) -> BmapResult<Option<String>> {
     let result = match method {
@@ -134,6 +153,22 @@ fn call(dev: &BmapConnection<StdioTransport>, method: &str, args: &[&str]) -> Bm
         "sidetone" => Some(dev.sidetone()?.to_string()),
         "auto_pause" => Some(on_off(dev.auto_pause()?)),
         "auto_answer" => Some(on_off(dev.auto_answer()?)),
+        "hosts" => {
+            let hosts = DeviceManager::new(dev.transport()).hosts()?;
+            Some(hosts.iter().map(host_text).collect::<Vec<_>>().join("; ")).filter(|s| !s.is_empty())
+        }
+        "connect_host" => {
+            let mac = parse_mac(arg(args, 0)?)?;
+            Some(done_failed(DeviceManager::new(dev.transport()).connect(mac)?))
+        }
+        "disconnect_host" => {
+            let mac = parse_mac(arg(args, 0)?)?;
+            Some(done_failed(DeviceManager::new(dev.transport()).disconnect(mac)?))
+        }
+        "solo" => {
+            let (done, failed) = DeviceManager::new(dev.transport()).solo()?;
+            Some(format!("disconnected{} failed{}", mac_list(&done), mac_list(&failed)))
+        }
         "set_cnc" => { dev.set_cnc(num(args, 0)?)?; None }
         "set_eq" => { dev.set_eq(num(args, 0)?, num(args, 1)?, num(args, 2)?)?; None }
         "set_name" => { dev.set_name(arg(args, 0)?)?; None }
@@ -142,6 +177,7 @@ fn call(dev: &BmapConnection<StdioTransport>, method: &str, args: &[&str]) -> Bm
         "set_auto_pause" => { dev.set_auto_pause(flag(args, 0)?)?; None }
         "set_auto_answer" => { dev.set_auto_answer(flag(args, 0)?)?; None }
         "set_anc" => { dev.set_anc(flag(args, 0)?)?; None }
+        "set_prompts" => { dev.set_prompts(flag(args, 0)?)?; None }
         _ => return Ok(None),
     };
     Ok(Some(match result {

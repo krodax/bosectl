@@ -1,0 +1,15 @@
+# spec: QC Ultra first generation writes each EQ band with SETGET [1.7] VALUE BAND_ID; bass +1 reads back as 1 0 0.
+# source: hardware report: GET replies from QuietComfort Ultra Headphones (0x4066), firmware 1.6.7, Linux around writing bass +1; the SETGET replies were not captured and repeat the GET payload read afterwards
+device qc_ultra
+call set_eq 1 0 0
+send 01 07 02 02 01 00
+recv 01 07 03 0c f6 0a 01 00 f6 0a 00 01 f6 0a 00 02
+send 01 07 02 02 00 01
+recv 01 07 03 0c f6 0a 01 00 f6 0a 00 01 f6 0a 00 02
+send 01 07 02 02 00 02
+recv 01 07 03 0c f6 0a 01 00 f6 0a 00 01 f6 0a 00 02
+result ok
+call eq
+send 01 07 01 00
+recv 01 07 03 0c f6 0a 01 00 f6 0a 00 01 f6 0a 00 02
+result ok 1 0 0

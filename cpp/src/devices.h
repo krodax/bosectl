@@ -21,7 +21,12 @@ inline DeviceConfig qc_ultra() {
     c.sidetone = Addr{1, 11};
     c.source = Addr{5, 1};
     c.current_mode = Addr{31, 3};
-    c.read_only = {{1, 2}, {1, 3}, {1, 7}, {1, 10}, {1, 11}};
+    c.preset_modes = {
+        {"quiet",     {0, "Quiet — full ANC"}},
+        {"aware",     {1, "Aware — transparency"}},
+        {"immersion", {2, "Immersion — spatial audio"}},
+    };
+    c.read_only = {{1, 2}};
     return c;
 }
 

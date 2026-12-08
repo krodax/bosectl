@@ -281,6 +281,8 @@ SETGET payload: [VALUE, BAND_ID]
 
 GET response: 3× 4-byte groups [min, max, current, bandId]
   - e.g. f60a0500 f60a0001 f60af702 = bass=+5, mid=0, treble=-9
+  - QC Ultra 1st gen (0x4066, fw 1.6.7): f60a0000 f60a0001 f60a0002 reads
+    f60a0100 f60a0001 f60a0002 after writing bass +1
 ```
 
 #### Voice Prompt Languages [1.3]
@@ -298,6 +300,18 @@ GET response: 3× 4-byte groups [min, max, current, bandId]
 | 9  | Korean     | 21 | Finnish |
 | 10 | Russian    | 22 | Hindi |
 | 11 | Polish     | | |
+
+GET [1.3] on QuietComfort Ultra Headphones (0x4066, firmware 1.6.7, Linux),
+around writing the enable bit off and on with the language kept:
+
+```
+before     e1 00 01 81 5e 01 01
+after off  c1 00 01 81 5e 01 00
+after on   e1 00 01 81 5e 01 00
+```
+
+Byte 0 follows the write. The last byte went from `01` to `00` and did not come
+back when the prompts were turned on again. Its meaning is unknown (unverified).
 
 #### Button Remapping [1.9]
 
@@ -574,6 +588,33 @@ Response handling (from `DeviceManagementBmapPacketParser.java`):
 - **STATUS**: bytes [2-7] = MAC of newly routed device
 
 ROUTING_TYPE enum: UP=1 (value << 7 = 0x80), DOWN=0.
+
+### DeviceManagement Hosts [4.1], [4.2], [4.4], [4.5]
+Lists the hosts the headphones are paired with, and connects or disconnects one.
+Checked on QuietComfort Ultra Headphones (product ID 0x4066, firmware 1.6.7) on
+Linux, with no authentication. A host is named by its 6-byte Bluetooth address.
+
+| Func | Operator | Payload sent | Meaning |
+|------|----------|--------------|---------|
+| [4.1] | START | `00`, address | Connect that host |
+| [4.2] | START | address | Disconnect that host |
+| [4.4] | GET | none | List the paired hosts |
+| [4.5] | GET | address | Describe one host |
+
+[4.4] STATUS is one byte of unknown meaning, then one address per paired host.
+
+[4.5] STATUS:
+```
+[0-5]  Address
+[6]    Flags: 0x01 connected, 0x02 the host that is asking
+[7-8]  Unknown
+[9+]   Name, UTF-8
+```
+
+The libraries do not interpret the reply to [4.1] or [4.2]: they poll [4.5]
+until the connected flag changes. They refuse to disconnect the asking host.
+
+[4.3] RemoveDevice removes a pairing. bosectl never sends it.
 
 ### AudioManagement Control [5.3] — Transport Controls
 START operator with single-byte payload. Values from `AudioControlValue.java`:

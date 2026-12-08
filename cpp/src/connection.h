@@ -48,6 +48,9 @@ public:
 
     const DeviceConfig& config() const { return config_; }
 
+    /// The open transport, for protocol blocks outside this class (device management).
+    Transport& transport() { return *transport_; }
+
     // ── Read Operations ─────────────────────────────────────────────────────
 
     uint8_t battery() {

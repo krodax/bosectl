@@ -12,6 +12,7 @@ and formats what they return.
 import sys
 
 from .connection import BmapConnection
+from .device_management import DeviceManager
 from .devices import DEVICES
 from .errors import (BmapAuthError, BmapDesyncError, BmapDeviceError,
                      BmapInvalidArgError, BmapTimeoutError, BmapUnsupportedError)
@@ -65,6 +66,31 @@ def _eq(bands):
     return " ".join(str(b.current) for b in sorted(bands, key=lambda b: b.band_id))
 
 
+def _hosts(hosts):
+    return "; ".join(
+        "%s %s %s %s" % (h.mac, "connected" if h.connected else "disconnected",
+                         "this" if h.this_host else "other", h.name)
+        for h in hosts)
+
+
+def _done_failed(done):
+    return "done" if done else "failed"
+
+
+def _solo(result):
+    done, failed = result
+    return " ".join(["disconnected"] + [h.mac for h in done]
+                    + ["failed"] + [h.mac for h in failed])
+
+
+# Device management calls: (arguments it takes, library call, formatter).
+QUERIES = {
+    "hosts": (0, lambda m, a: m.hosts(), _hosts),
+    "connect_host": (1, lambda m, a: m.connect(a[0]), _done_failed),
+    "disconnect_host": (1, lambda m, a: m.disconnect(a[0]), _done_failed),
+    "solo": (0, lambda m, a: m.solo(), _solo),
+}
+
 # Each getter: (library call, formatter of its result).
 CALLS = {
     "battery": (lambda d: d.battery(), str),
@@ -87,6 +113,7 @@ SETTERS = {
     "set_auto_pause": (1, lambda d, a: d.set_auto_pause(_flag(a[0]))),
     "set_auto_answer": (1, lambda d, a: d.set_auto_answer(_flag(a[0]))),
     "set_anc": (1, lambda d, a: d.set_anc(_flag(a[0]))),
+    "set_prompts": (1, lambda d, a: d.set_prompts(_flag(a[0]))),
 }
 
 
@@ -126,6 +153,12 @@ def _call(dev, words, line):
         if method in CALLS:
             get, fmt = CALLS[method]
             return "ok " + fmt(get(dev))
+        if method in QUERIES:
+            count, query, fmt = QUERIES[method]
+            if len(args) != count:
+                return "err invalid-arg"
+            out = fmt(query(DeviceManager(dev.transport), args))
+            return "ok " + out if out else "ok"
         if method in SETTERS:
             count, setter = SETTERS[method]
             if len(args) != count:

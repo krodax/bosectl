@@ -66,14 +66,75 @@ TEST(status_leaves_mode_empty_when_mode_read_fails) {
     ASSERT_TRUE(dev.status().mode.empty());
 }
 
-TEST(qc_ultra_refuses_prompt_write_before_sending) {
+TEST(qc_ultra_writes_eq) {
+    // GET [1.7] from firmware 1.6.7 after writing bass +1.
+    auto raw = new MockTransport();
+    raw->add(1, 7, 0x03, {0xf6,0x0a,0x01,0x00, 0xf6,0x0a,0x00,0x01, 0xf6,0x0a,0x00,0x02});
+    BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
+    dev.set_eq(1, 0, 0);
+    ASSERT_TRUE(raw->sent == (std::vector<std::vector<uint8_t>>{
+        {1, 7, 2, 2, 1, 0}, {1, 7, 2, 2, 0, 1}, {1, 7, 2, 2, 0, 2}}));
+    auto bands = dev.eq();
+    ASSERT_EQ(bands.size(), 3u);
+    ASSERT_EQ(static_cast<int>(bands[0].current), 1);
+}
+
+TEST(qc_ultra_writes_prompts_keeping_the_language) {
+    // GET [1.3] from firmware 1.6.7: prompts on, then off.
+    struct Step { std::vector<uint8_t> reply; bool enabled; uint8_t written; };
+    for (const auto& step : {
+             Step{{0xe1, 0x00, 0x01, 0x81, 0x5e, 0x01, 0x01}, false, 0x01},
+             Step{{0xc1, 0x00, 0x01, 0x81, 0x5e, 0x01, 0x00}, true, 0x21},
+         }) {
+        auto raw = new MockTransport();
+        raw->add(1, 3, 0x03, step.reply);
+        BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
+        ASSERT_EQ(dev.prompts().first, !step.enabled);
+        raw->sent.clear();
+        dev.set_prompts(step.enabled);
+        ASSERT_TRUE(raw->sent == (std::vector<std::vector<uint8_t>>{
+            {1, 3, 1, 0}, {1, 3, 2, 1, step.written}}));
+    }
+}
+
+TEST(qc_ultra_refuses_name_write_before_sending) {
     auto raw = new MockTransport();
     BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
     bool refused = false;
-    try { dev.set_prompts(false); }
+    try { dev.set_name("Desk"); }
     catch (const unsupported_error&) { refused = true; }
     ASSERT_TRUE(refused);
     ASSERT_TRUE(raw->sent.empty());
+}
+
+TEST(qc_ultra_writes_checked_settings) {
+    std::vector<std::pair<std::function<void(BmapConnection&)>, std::vector<uint8_t>>> writes = {
+        {[](BmapConnection& d) { d.set_sidetone("off"); },    {1, 11, 2, 2, 1, 0}},
+        {[](BmapConnection& d) { d.set_sidetone("low"); },    {1, 11, 2, 2, 1, 3}},
+        {[](BmapConnection& d) { d.set_sidetone("medium"); }, {1, 11, 2, 2, 1, 2}},
+        {[](BmapConnection& d) { d.set_multipoint(false); },  {1, 10, 2, 1, 0}},
+        {[](BmapConnection& d) { d.set_multipoint(true); },   {1, 10, 2, 1, 1}},
+        {[](BmapConnection& d) { d.set_mode("quiet"); },      {31, 3, 5, 2, 0, 0}},
+        {[](BmapConnection& d) { d.set_mode("aware"); },      {31, 3, 5, 2, 1, 0}},
+        {[](BmapConnection& d) { d.set_mode("immersion"); },  {31, 3, 5, 2, 2, 0}},
+    };
+    for (auto& [write, packet] : writes) {
+        auto raw = new MockTransport();
+        raw->add(1, 10, 0x03, {0x07});
+        raw->add(1, 11, 0x03, {0x01, 0x02, 0x0f});
+        raw->add(31, 3, 0x06, {});
+        BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
+        write(dev);
+        ASSERT_EQ(raw->sent.size(), 1u);
+        ASSERT_TRUE(raw->sent[0] == packet);
+    }
+}
+
+TEST(qc_ultra_names_the_preset_modes) {
+    auto raw = new MockTransport();
+    raw->add(31, 3, 0x03, {2});
+    BmapConnection dev(std::unique_ptr<Transport>(raw), qc_ultra());
+    ASSERT_EQ(dev.mode(), std::string("immersion"));
 }
 
 TEST(nc700_refuses_unchecked_writes_before_sending) {

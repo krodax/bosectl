@@ -50,6 +50,7 @@ add_executable(bmap_tests
     tests/test_connection.cpp
     tests/test_catalog.cpp
     tests/test_transport.cpp
+    tests/test_device_management.cpp
 )
 # Linked like bmapctl so tests can call the real connect(); no BT at runtime.
 if(APPLE)

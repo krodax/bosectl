@@ -39,7 +39,8 @@ CALL_ARGS = {
     "battery": 0, "firmware": 0, "name": 0, "cnc": 0, "eq": 0, "multipoint": 0,
     "sidetone": 0, "auto_pause": 0, "auto_answer": 0,
     "set_cnc": 1, "set_eq": 3, "set_multipoint": 1, "set_sidetone": 1,
-    "set_auto_pause": 1, "set_auto_answer": 1, "set_anc": 1,
+    "set_auto_pause": 1, "set_auto_answer": 1, "set_anc": 1, "set_prompts": 1,
+    "hosts": 0, "connect_host": 1, "disconnect_host": 1, "solo": 0,
 }
 
 ANSWER_FORMS = [

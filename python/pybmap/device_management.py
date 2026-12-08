@@ -1,14 +1,15 @@
 """DeviceManagement (block 4): list, connect and disconnect the headset's paired hosts.
 
-Verified on QuietComfort Ultra Headphones (product id 0x4066, firmware 1.6.7).
+NOTES.md records the packet layouts and the device they were checked on.
 Removing a pairing ([4.3]) is deliberately not implemented.
 """
 
+import re
 import time
 from collections import namedtuple
 
 from .constants import OP_GET, OP_START, OP_STATUS
-from .errors import BmapError, BmapTimeoutError
+from .errors import BmapDeviceError, BmapInvalidArgError, BmapTimeoutError
 from .protocol import bmap_packet, parse_all_responses
 
 BLOCK = 4
@@ -21,10 +22,11 @@ PairedHost = namedtuple("PairedHost", ["mac", "name", "connected", "this_host"])
 
 
 def parse_mac(text):
-    raw = bytes.fromhex(text.replace(":", ""))
-    if len(raw) != 6:
-        raise ValueError("not a Bluetooth address: %s" % text)
-    return raw
+    """Twelve hex digits, with or without colons."""
+    digits = text.replace(":", "")
+    if not re.fullmatch("[0-9a-fA-F]{12}", digits):
+        raise BmapInvalidArgError("not a Bluetooth address: %s" % text)
+    return bytes.fromhex(digits)
 
 
 def format_mac(raw):
@@ -39,7 +41,7 @@ def parse_list(payload):
 def parse_info(payload):
     """[4.5] STATUS: address(6), flags(1), 2 bytes of unknown meaning, name."""
     if len(payload) < 9:
-        raise BmapError("short device info reply")
+        raise BmapDeviceError("short device info reply")
     flags = payload[6]
     return PairedHost(
         mac=format_mac(payload[:6]),
@@ -84,13 +86,13 @@ class DeviceManager:
             self._sleep(1)
         return False
 
-    def connect(self, mac, polls=12):
-        return self._switch(CONNECT, b"\x00" + parse_mac(mac), mac, True, polls)
+    def connect(self, mac):
+        return self._switch(CONNECT, b"\x00" + parse_mac(mac), mac, True, 12)
 
-    def disconnect(self, mac, polls=8):
+    def disconnect(self, mac):
         if self._host(mac).this_host:
-            raise BmapError("refusing to disconnect this computer")
-        return self._switch(DISCONNECT, parse_mac(mac), mac, False, polls)
+            raise BmapInvalidArgError("refusing to disconnect this computer")
+        return self._switch(DISCONNECT, parse_mac(mac), mac, False, 8)
 
     def solo(self):
         """Disconnect every other host. Returns (disconnected, failed)."""

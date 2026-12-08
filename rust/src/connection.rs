@@ -805,11 +805,74 @@ mod tests {
     }
 
     #[test]
-    fn test_qc_ultra_writes_eq_and_prompts() {
-        // QuietComfort Ultra Headphones (0x4066), firmware 1.6.7: both writes read back
-        let dev = devices::qc_ultra();
-        assert!(!dev.read_only.contains(&Addr(1, 3)));
-        assert!(!dev.read_only.contains(&Addr(1, 7)));
+    fn test_qc_ultra_writes_eq() {
+        // GET [1.7] from firmware 1.6.7 after writing bass +1.
+        let mut t = MockTransport::new();
+        t.add(1, 7, 0x03, &[0xf6,0x0a,0x01,0x00, 0xf6,0x0a,0x00,0x01, 0xf6,0x0a,0x00,0x02]);
+        let dev = BmapConnection::new(t, devices::qc_ultra());
+        dev.set_eq(1, 0, 0).unwrap();
+        assert_eq!(*dev.transport.sent.borrow(), vec![
+            vec![1, 7, 2, 2, 1, 0], vec![1, 7, 2, 2, 0, 1], vec![1, 7, 2, 2, 0, 2],
+        ]);
+        let levels: Vec<i8> = dev.eq().unwrap().iter().map(|b| b.current).collect();
+        assert_eq!(levels, vec![1, 0, 0]);
+    }
+
+    #[test]
+    fn test_qc_ultra_writes_prompts_keeping_the_language() {
+        // GET [1.3] from firmware 1.6.7: prompts on, then off.
+        for (reply, enabled, written) in [
+            ([0xe1, 0x00, 0x01, 0x81, 0x5e, 0x01, 0x01], false, 0x01),
+            ([0xc1, 0x00, 0x01, 0x81, 0x5e, 0x01, 0x00], true, 0x21),
+        ] {
+            let mut t = MockTransport::new();
+            t.add(1, 3, 0x03, &reply);
+            let dev = BmapConnection::new(t, devices::qc_ultra());
+            assert_eq!(dev.prompts().unwrap().0, !enabled);
+            dev.transport.sent.borrow_mut().clear();
+            dev.set_prompts(enabled).unwrap();
+            assert_eq!(*dev.transport.sent.borrow(),
+                       vec![vec![1, 3, 1, 0], vec![1, 3, 2, 1, written]]);
+        }
+    }
+
+    #[test]
+    fn test_qc_ultra_refuses_name_write_before_sending() {
+        let dev = BmapConnection::new(MockTransport::new(), devices::qc_ultra());
+        assert!(matches!(dev.set_name("Desk"), Err(BmapError::Unsupported(_))));
+        assert!(dev.transport.sent.borrow().is_empty());
+    }
+
+    #[test]
+    fn test_qc_ultra_writes_checked_settings() {
+        type Write = fn(&BmapConnection<MockTransport>) -> BmapResult<()>;
+        let writes: [(Write, &[u8]); 8] = [
+            (|d| d.set_sidetone("off"), &[1, 11, 2, 2, 1, 0]),
+            (|d| d.set_sidetone("low"), &[1, 11, 2, 2, 1, 3]),
+            (|d| d.set_sidetone("medium"), &[1, 11, 2, 2, 1, 2]),
+            (|d| d.set_multipoint(false), &[1, 10, 2, 1, 0]),
+            (|d| d.set_multipoint(true), &[1, 10, 2, 1, 1]),
+            (|d| d.set_mode("quiet", false), &[31, 3, 5, 2, 0, 0]),
+            (|d| d.set_mode("aware", false), &[31, 3, 5, 2, 1, 0]),
+            (|d| d.set_mode("immersion", false), &[31, 3, 5, 2, 2, 0]),
+        ];
+        for (write, packet) in writes {
+            let mut t = MockTransport::new();
+            t.add(1, 10, 0x03, &[0x07]);
+            t.add(1, 11, 0x03, &[0x01, 0x02, 0x0f]);
+            t.add(31, 3, 0x06, &[]);
+            let dev = BmapConnection::new(t, devices::qc_ultra());
+            write(&dev).unwrap();
+            assert_eq!(*dev.transport.sent.borrow(), vec![packet.to_vec()]);
+        }
+    }
+
+    #[test]
+    fn test_qc_ultra_names_the_preset_modes() {
+        let mut t = MockTransport::new();
+        t.add(31, 3, 0x03, &[2]);
+        let dev = BmapConnection::new(t, devices::qc_ultra());
+        assert_eq!(dev.mode().unwrap(), "immersion");
     }
 
     #[test]
