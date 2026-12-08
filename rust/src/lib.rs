@@ -19,6 +19,7 @@ pub mod devices;
 pub mod connection;
 pub mod discovery;
 pub mod catalog;
+pub mod device_management;
 
 pub use connection::BmapConnection;
 pub use transport::Transport;

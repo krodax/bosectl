@@ -32,6 +32,11 @@ impl<T: Transport> BmapConnection<T> {
         Self { transport, config }
     }
 
+    /// The open transport, for protocol blocks outside this type (device management).
+    pub fn transport(&self) -> &T {
+        &self.transport
+    }
+
     /// Device configuration.
     pub fn config(&self) -> &DeviceConfig {
         &self.config
