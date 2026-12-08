@@ -42,13 +42,17 @@ pub fn qc_ultra() -> DeviceConfig {
         mode_config: None,
         favorites: None,
         audio_settings: None,
-        preset_modes: &[],
+        preset_modes: &[
+            ("quiet", PresetMode { idx: 0, description: "Quiet — full ANC" }),
+            ("aware", PresetMode { idx: 1, description: "Aware — transparency" }),
+            ("immersion", PresetMode { idx: 2, description: "Immersion — spatial audio" }),
+        ],
         editable_slots: &[],
         parse_mode_config: None,
         build_mode_config: None,
         supports_anc_toggle: false,
         cnc_direct_setget: false,
-        read_only: &[Addr(1, 2), Addr(1, 3), Addr(1, 7), Addr(1, 10), Addr(1, 11)],
+        read_only: &[Addr(1, 2), Addr(1, 3), Addr(1, 7)],
     }
 }
 
