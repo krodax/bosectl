@@ -64,6 +64,7 @@ Each call names the library method of the same name. ARGs are separated by singl
 | `set_auto_pause` | `on` or `off` | none |
 | `set_auto_answer` | `on` or `off` | none |
 | `set_anc` | `on` or `off` | none |
+| `set_prompts` | `on` or `off` | none |
 
 ## Errors
 

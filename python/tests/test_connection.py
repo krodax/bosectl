@@ -47,11 +47,36 @@ class MockTransport:
         self.closed = True
 
 
-def test_qc_ultra_refuses_prompt_write_before_sending():
+def test_qc_ultra_writes_eq():
+    # GET [1.7] from firmware 1.6.7 after writing bass +1.
+    transport = MockTransport()
+    transport.add_response(1, 7, OP_STATUS, bytes.fromhex("f60a0100f60a0001f60a0002"))
+    dev = BmapConnection(transport, qc_ultra)
+    dev.set_eq(1, 0, 0)
+    assert [p.hex() for p in transport.sent] == ["010702020100", "010702020001", "010702020002"]
+    assert [b.current for b in dev.eq()] == [1, 0, 0]
+
+
+# GET [1.3] from firmware 1.6.7: prompts on, then off.
+@pytest.mark.parametrize("reply, enabled, written", [
+    ("e1000181" "5e0101", False, "0103020101"),
+    ("c1000181" "5e0100", True, "0103020121"),
+])
+def test_qc_ultra_writes_prompts_keeping_the_language(reply, enabled, written):
+    transport = MockTransport()
+    transport.add_response(1, 3, OP_STATUS, bytes.fromhex(reply))
+    dev = BmapConnection(transport, qc_ultra)
+    assert dev.prompts() == (not enabled, "US English")
+    transport.sent.clear()
+    dev.set_prompts(enabled)
+    assert [p.hex() for p in transport.sent] == ["01030100", written]
+
+
+def test_qc_ultra_refuses_name_write_before_sending():
     transport = MockTransport()
     dev = BmapConnection(transport, qc_ultra)
     with pytest.raises(BmapUnsupportedError):
-        dev.set_prompts(False)
+        dev.set_name("Desk")
     assert transport.sent == []
 
 

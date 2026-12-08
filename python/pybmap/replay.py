@@ -87,6 +87,7 @@ SETTERS = {
     "set_auto_pause": (1, lambda d, a: d.set_auto_pause(_flag(a[0]))),
     "set_auto_answer": (1, lambda d, a: d.set_auto_answer(_flag(a[0]))),
     "set_anc": (1, lambda d, a: d.set_anc(_flag(a[0]))),
+    "set_prompts": (1, lambda d, a: d.set_prompts(_flag(a[0]))),
 }
 
 

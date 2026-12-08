@@ -1,0 +1,9 @@
+# spec: set_prompts reads [1.3] and writes one byte: the enable bit 5 cleared, the language in bits 0-4 kept.
+# source: hardware report: GET replies from QuietComfort Ultra Headphones (0x4066), firmware 1.6.7, Linux before and after writing prompts off; the SETGET reply was not captured and repeats the GET payload read afterwards
+device qc_ultra
+call set_prompts off
+send 01 03 01 00
+recv 01 03 03 07 e1 00 01 81 5e 01 01
+send 01 03 02 01 01
+recv 01 03 03 07 c1 00 01 81 5e 01 00
+result ok

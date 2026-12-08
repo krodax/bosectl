@@ -148,6 +148,7 @@ const std::map<std::string, std::pair<size_t, Setter>> SETTERS = {
     {"set_auto_pause",  {1, [](BmapConnection& d, const Args& a) { d.set_auto_pause(flag(a[0])); }}},
     {"set_auto_answer", {1, [](BmapConnection& d, const Args& a) { d.set_auto_answer(flag(a[0])); }}},
     {"set_anc",         {1, [](BmapConnection& d, const Args& a) { d.set_anc(flag(a[0])); }}},
+    {"set_prompts",     {1, [](BmapConnection& d, const Args& a) { d.set_prompts(flag(a[0])); }}},
 };
 
 std::string one_line(std::string text) {

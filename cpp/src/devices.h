@@ -26,7 +26,7 @@ inline DeviceConfig qc_ultra() {
         {"aware",     {1, "Aware — transparency"}},
         {"immersion", {2, "Immersion — spatial audio"}},
     };
-    c.read_only = {{1, 2}, {1, 3}, {1, 7}};
+    c.read_only = {{1, 2}};
     return c;
 }
 

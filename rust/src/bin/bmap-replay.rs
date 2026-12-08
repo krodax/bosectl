@@ -80,7 +80,7 @@ fn arity(method: &str) -> Option<usize> {
         "battery" | "firmware" | "name" | "cnc" | "eq" | "multipoint" | "sidetone"
         | "auto_pause" | "auto_answer" => Some(0),
         "set_cnc" | "set_multipoint" | "set_sidetone" | "set_auto_pause"
-        | "set_auto_answer" | "set_anc" => Some(1),
+        | "set_auto_answer" | "set_anc" | "set_prompts" => Some(1),
         "set_eq" => Some(3),
         _ => None,
     }
@@ -142,6 +142,7 @@ fn call(dev: &BmapConnection<StdioTransport>, method: &str, args: &[&str]) -> Bm
         "set_auto_pause" => { dev.set_auto_pause(flag(args, 0)?)?; None }
         "set_auto_answer" => { dev.set_auto_answer(flag(args, 0)?)?; None }
         "set_anc" => { dev.set_anc(flag(args, 0)?)?; None }
+        "set_prompts" => { dev.set_prompts(flag(args, 0)?)?; None }
         _ => return Ok(None),
     };
     Ok(Some(match result {
