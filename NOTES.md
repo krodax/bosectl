@@ -575,6 +575,33 @@ Response handling (from `DeviceManagementBmapPacketParser.java`):
 
 ROUTING_TYPE enum: UP=1 (value << 7 = 0x80), DOWN=0.
 
+### DeviceManagement Hosts [4.1], [4.2], [4.4], [4.5]
+Lists the hosts the headphones are paired with, and connects or disconnects one.
+Checked on QuietComfort Ultra Headphones (product ID 0x4066, firmware 1.6.7) on
+Linux, with no authentication. A host is named by its 6-byte Bluetooth address.
+
+| Func | Operator | Payload sent | Meaning |
+|------|----------|--------------|---------|
+| [4.1] | START | `00`, address | Connect that host |
+| [4.2] | START | address | Disconnect that host |
+| [4.4] | GET | none | List the paired hosts |
+| [4.5] | GET | address | Describe one host |
+
+[4.4] STATUS is one byte of unknown meaning, then one address per paired host.
+
+[4.5] STATUS:
+```
+[0-5]  Address
+[6]    Flags: 0x01 connected, 0x02 the host that is asking
+[7-8]  Unknown
+[9+]   Name, UTF-8
+```
+
+The libraries do not interpret the reply to [4.1] or [4.2]: they poll [4.5]
+until the connected flag changes. They refuse to disconnect the asking host.
+
+[4.3] RemoveDevice removes a pairing. bosectl never sends it.
+
 ### AudioManagement Control [5.3] — Transport Controls
 START operator with single-byte payload. Values from `AudioControlValue.java`:
 ```
