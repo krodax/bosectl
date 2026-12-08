@@ -8,6 +8,7 @@
 #include "device.h"
 #include "devices.h"
 #include "connection.h"
+#include "device_management.h"
 #include "discovery.h"
 #include "catalog.h"
 

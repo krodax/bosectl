@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "connection.h"
+#include "device_management.h"
 #include "devices.h"
 #include "errors.h"
 
@@ -73,10 +74,7 @@ private:
         write_line(std::string(word) + " " + to_hex(packet));
         std::string line;
         if (!std::getline(std::cin, line)) throw reply_line("err other stdin closed mid-call");
-        // The C++ library has no timeout error type: RfcommTransport throws a
-        // plain std::runtime_error("No response: ..."), so this does the same,
-        // and the call reports `err other` until the library gains one (#56).
-        if (line == "timeout") throw std::runtime_error("No response: timeout from the conformance runner");
+        if (line == "timeout") throw timeout_error("No response: timeout from the conformance runner");
         if (line == "recv") return {};
         if (line.rfind("recv ", 0) == 0) return from_hex(line.substr(5));
         throw reply_line("err other expected recv or timeout, got " + line);
@@ -150,6 +148,43 @@ const std::map<std::string, std::pair<size_t, Setter>> SETTERS = {
     {"set_anc",         {1, [](BmapConnection& d, const Args& a) { d.set_anc(flag(a[0])); }}},
 };
 
+namespace dm = bmap::device_management;
+
+dm::DeviceManager manager(BmapConnection& d) { return dm::DeviceManager(d.transport()); }
+
+std::string host_text(const dm::PairedHost& h) {
+    return dm::format_mac(h.mac) + (h.connected ? " connected" : " disconnected") +
+           (h.this_host ? " this " : " other ") + h.name;
+}
+
+std::string mac_list(const std::vector<dm::PairedHost>& hosts) {
+    std::string out;
+    for (const auto& h : hosts) out += " " + dm::format_mac(h.mac);
+    return out;
+}
+
+const char* done_failed(bool done) { return done ? "done" : "failed"; }
+
+// Device management calls that return a result and take ARGs.
+using Query = std::function<std::string(BmapConnection&, const Args&)>;
+const std::map<std::string, std::pair<size_t, Query>> QUERIES = {
+    {"hosts", {0, [](BmapConnection& d, const Args&) {
+        std::string out;
+        for (const auto& h : manager(d).hosts()) out += (out.empty() ? "" : "; ") + host_text(h);
+        return out;
+    }}},
+    {"connect_host", {1, [](BmapConnection& d, const Args& a) {
+        return std::string(done_failed(manager(d).connect(dm::parse_mac(a[0]))));
+    }}},
+    {"disconnect_host", {1, [](BmapConnection& d, const Args& a) {
+        return std::string(done_failed(manager(d).disconnect(dm::parse_mac(a[0]))));
+    }}},
+    {"solo", {0, [](BmapConnection& d, const Args&) {
+        auto [done, failed] = manager(d).solo();
+        return "disconnected" + mac_list(done) + " failed" + mac_list(failed);
+    }}},
+};
+
 std::string one_line(std::string text) {
     std::replace(text.begin(), text.end(), '\n', ' ');
     return text;
@@ -160,6 +195,11 @@ std::string one_line(std::string text) {
 std::string call(BmapConnection& dev, const std::string& method, const Args& args) {
     try {
         if (auto g = GETTERS.find(method); g != GETTERS.end()) return "ok " + g->second(dev);
+        if (auto q = QUERIES.find(method); q != QUERIES.end()) {
+            if (args.size() != q->second.first) return "err invalid-arg";
+            auto out = q->second.second(dev, args);
+            return out.empty() ? "ok" : "ok " + out;
+        }
         auto s = SETTERS.find(method);
         if (s == SETTERS.end()) return "err unknown-request";
         if (args.size() != s->second.first)
@@ -171,6 +211,8 @@ std::string call(BmapConnection& dev, const std::string& method, const Args& arg
         return e.what();
     } catch (const unsupported_error&) {
         return "err unsupported";
+    } catch (const timeout_error&) {
+        return "err timeout";
     } catch (const desync_error&) {
         return "err desync";
     } catch (const device_error& e) {
