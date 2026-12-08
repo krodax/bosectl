@@ -1,7 +1,7 @@
 # bose tray
 
 Linux tray icon and command line for a Bose headset: which hosts it is connected to (connect, disconnect,
-"only this computer"), noise mode, sidetone, multipoint and battery
+"only this computer"), noise mode, sidetone, multipoint, equalizer, voice prompts and battery
 (the level is the tray icon; a warning at 20 % and 10 %). A left click on the icon opens a settings window.
 One native binary; the window is [Slint](https://slint.dev) drawn with Qt, so building needs Qt 6 and a C++ compiler.
 

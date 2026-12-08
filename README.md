@@ -1,5 +1,16 @@
 # bosectl
 
+> **This is a personal fork of [aaronsb/bosectl](https://github.com/aaronsb/bosectl), under test for the coming weeks
+> (from December 2026).** It is not released and comes without support. It adds, for the first-generation QuietComfort
+> Ultra Headphones (`0x4066`, building on upstream pull request #67):
+>
+> - listing, connecting and disconnecting the headphones' paired hosts, and sidetone, multipoint, mode, equalizer and
+>   voice prompt writes, in Python, Rust and C++ (branches `feature/*`);
+> - a Linux tray icon with a settings window, written in Rust: see [`tray/`](tray/README.md). It lives only on this
+>   `tray` branch.
+>
+> Only the Rust version has been run against these headphones for the new host and write functions.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/aaronsb/bosectl)](https://github.com/aaronsb/bosectl/releases/latest)
 [![Devices](https://img.shields.io/badge/Devices-3_supported_·_39_known-green)](docs/architecture.md#device-catalog)
