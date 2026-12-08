@@ -1,0 +1,26 @@
+[project]
+name = "bose-tray"
+version = "0.1.0"
+description = "Connect and disconnect the devices of a Bose headset (Linux tray and command line)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["pybmap", "pyqt6>=6.7"]
+
+[project.scripts]
+bose = "bose_tray.cli:run"
+
+[project.gui-scripts]
+bose-tray = "bose_tray.app:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# uv's own Python builds have no Bluetooth sockets.
+python-preference = "only-system"
+environments = ["sys_platform == 'linux'"]
+
+[tool.uv.sources]
+pybmap = { path = "../python" }
