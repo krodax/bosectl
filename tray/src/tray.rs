@@ -16,7 +16,7 @@ use crate::headset::{self, labels, manager, session, Dev, State, MODES, SIDETONE
 
 const REFRESH: Duration = Duration::from_secs(30);
 
-enum Action {
+pub(crate) enum Action {
     Refresh,
     Toggle(PairedHost),
     Solo,
@@ -98,7 +98,9 @@ impl ksni::Tray for BoseTray {
         ksni::ToolTip { title, ..Default::default() }
     }
 
+    /// Left click.
     fn activate(&mut self, _x: i32, _y: i32) {
+        open_settings();
         self.send(Action::Refresh);
     }
 
@@ -141,14 +143,23 @@ impl ksni::Tray for BoseTray {
             }
         }
         m.push(MenuItem::Separator);
+        m.push(item("Settings…", |_| open_settings()));
         m.push(item("Refresh", |t| t.send(Action::Refresh)));
         m.push(item("Quit", |_| std::process::exit(0)));
         m
     }
 }
 
+fn open_settings() {
+    let child = std::env::current_exe().and_then(|exe| Command::new(exe).arg("settings").spawn());
+    match child {
+        Ok(mut c) => drop(std::thread::spawn(move || c.wait())),
+        Err(e) => notify(&format!("settings window: {e}")),
+    }
+}
+
 /// Returns a message for the user when something did not work.
-fn perform(dev: &Dev, action: &Action) -> BmapResult<Option<String>> {
+pub(crate) fn perform(dev: &Dev, action: &Action) -> BmapResult<Option<String>> {
     let message = match action {
         Action::Refresh => None,
         Action::Toggle(h) => {

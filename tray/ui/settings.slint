@@ -1,0 +1,78 @@
+import { Button, CheckBox, ComboBox, GroupBox, GridBox, VerticalBox } from "std-widgets.slint";
+
+export struct Host { name: string, connected: bool, this-host: bool }
+
+export component Settings inherits Window {
+    title: "Bose headset";
+    icon: @image-url("/usr/share/icons/breeze/devices/64/audio-headphones.svg");
+    preferred-width: 420px;
+
+    in property <string> headline: "Reading the headset…";
+    in property <string> message;
+    in property <bool> ready;
+    in property <bool> busy: true;
+    in property <[Host]> hosts;
+    in property <[string]> modes;
+    in property <int> mode: -1;
+    in property <[string]> sidetones;
+    in property <int> sidetone: -1;
+    in property <bool> multipoint;
+    in property <string> equalizer;
+    in property <string> prompts;
+    in property <string> firmware;
+
+    callback toggle-host(int);
+    callback solo();
+    callback set-mode(string);
+    callback set-sidetone(string);
+    callback set-multipoint(bool);
+    callback refresh();
+
+    VerticalBox {
+        alignment: start;
+        Text { text: headline; font-size: 18px; font-weight: 700; }
+
+        GroupBox {
+            title: "Connected devices";
+            VerticalLayout {
+                for host[i] in hosts: CheckBox {
+                    text: host.this-host ? host.name + " (this computer)" : host.name;
+                    checked: host.connected;
+                    enabled: !busy && !host.this-host;
+                    toggled => { toggle-host(i); }
+                }
+                Button { text: "Only this computer"; enabled: ready && !busy; clicked => { solo(); } }
+            }
+        }
+
+        GroupBox {
+            title: "Sound";
+            GridBox {
+                Row {
+                    Text { text: "Noise mode"; vertical-alignment: center; }
+                    ComboBox { model: modes; current-index: mode; enabled: ready && !busy; selected(v) => { set-mode(v); } }
+                }
+                Row {
+                    Text { text: "Sidetone (own voice)"; vertical-alignment: center; }
+                    ComboBox { model: sidetones; current-index: sidetone; enabled: ready && !busy; selected(v) => { set-sidetone(v); } }
+                }
+                Row {
+                    Text { text: "Multipoint"; vertical-alignment: center; }
+                    CheckBox { text: "two devices at once"; checked: multipoint; enabled: ready && !busy; toggled => { set-multipoint(self.checked); } }
+                }
+            }
+        }
+
+        GroupBox {
+            title: "Information (read only)";
+            GridBox {
+                Row { Text { text: "Equalizer"; } Text { text: equalizer; } }
+                Row { Text { text: "Voice prompts"; } Text { text: prompts; } }
+                Row { Text { text: "Firmware"; } Text { text: firmware; } }
+            }
+        }
+
+        Text { text: busy ? "Talking to the headset…" : message; wrap: word-wrap; }
+        Button { text: "Refresh"; enabled: !busy; clicked => { refresh(); } }
+    }
+}

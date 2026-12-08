@@ -1,5 +1,6 @@
 mod badge;
 mod headset;
+mod settings;
 mod tray;
 
 use std::process::ExitCode;
@@ -15,7 +16,8 @@ bose connect|disconnect NAME   NAME: part of the host name
 bose mode quiet|aware|immersion
 bose sidetone off|low|medium|high
 bose multipoint on|off
-bose tray                      tray icon";
+bose tray                      tray icon
+bose settings                  settings window";
 
 fn find(dev: &Dev, part: &str, connected_first: bool) -> BmapResult<(PairedHost, String)> {
     let hosts = manager(dev).hosts()?;
@@ -84,7 +86,11 @@ fn run(args: &[&str]) -> BmapResult<bool> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let result = if args == ["tray"] { tray::run().map(|_| true) } else { run(&args) };
+    let result = match args[..] {
+        ["tray"] => tray::run().map(|_| true),
+        ["settings"] => settings::run().map(|_| true),
+        _ => run(&args),
+    };
     match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
