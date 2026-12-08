@@ -1,0 +1,11 @@
+# spec: hosts reads [4.4] and then [4.5] per address: flag 0x01 is connected, 0x02 the asking host.
+# source: synthetic: made-up addresses and names in the [4.1]-[4.5] layout NOTES.md records
+device qc_ultra2
+call hosts
+send-drain 04 04 01 00
+recv 04 04 03 0d 03 020000000001 020000000002
+send-drain 04 05 01 06 020000000001
+recv 04 05 03 0f 020000000001 03 0000 6c6170746f70
+send-drain 04 05 01 06 020000000002
+recv 04 05 03 0e 020000000002 00 0000 70686f6e65
+result ok 02:00:00:00:00:01 connected this laptop; 02:00:00:00:00:02 disconnected other phone

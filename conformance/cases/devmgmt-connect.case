@@ -1,0 +1,9 @@
+# spec: connect_host sends START [4.1] with 00 and the address, then polls [4.5] until connected.
+# source: synthetic: made-up addresses and names in the [4.1]-[4.5] layout NOTES.md records
+device qc_ultra2
+call connect_host 02:00:00:00:00:02
+send-drain 04 01 05 07 00 020000000002
+recv 04 01 07 00
+send-drain 04 05 01 06 020000000002
+recv 04 05 03 0e 020000000002 01 0000 70686f6e65
+result ok done

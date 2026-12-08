@@ -64,6 +64,12 @@ Each call names the library method of the same name. ARGs are separated by singl
 | `set_auto_pause` | `on` or `off` | none |
 | `set_auto_answer` | `on` or `off` | none |
 | `set_anc` | `on` or `off` | none |
+| `hosts` | | one `MAC connected\|disconnected this\|other NAME` per paired host, joined by `; `, in the order of the headphones' list; none when the list is empty |
+| `connect_host` | `MAC` | `done`, or `failed` when the host's state does not change |
+| `disconnect_host` | `MAC` | `done` or `failed`; `invalid-arg` for the asking host, after reading its info |
+| `solo` | | `disconnected`, then each address disconnected, then `failed` and each address that stayed |
+
+The last four are methods of the library's `DeviceManager` (`connect_host` and `disconnect_host` are its `connect` and `disconnect`), built on the connection's transport. A MAC is written `XX:XX:XX:XX:XX:XX` in capitals.
 
 ## Errors
 

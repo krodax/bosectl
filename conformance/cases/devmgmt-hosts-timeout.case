@@ -1,0 +1,11 @@
+# spec: a GET [4.4] with no answer is sent three times, then reported as a timeout.
+# source: synthetic: made-up addresses and names in the [4.1]-[4.5] layout NOTES.md records
+device qc_ultra2
+call hosts
+send-drain 04 04 01 00
+timeout
+send-drain 04 04 01 00
+timeout
+send-drain 04 04 01 00
+timeout
+result err timeout
